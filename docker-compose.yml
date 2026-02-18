@@ -1,0 +1,19 @@
+services:
+  results-viewer:
+    build: .
+    container_name: results-viewer
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=production
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASS=${ADMIN_PASS:-changeme}
+      - PORT=3000
+      - DB_PATH=/app/data/results.db
+    volumes:
+      - results-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  results-data:
+    driver: local

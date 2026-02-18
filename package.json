@@ -1,0 +1,23 @@
+{
+  "name": "results-viewer",
+  "version": "1.0.0",
+  "type": "commonjs",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "build": "cd frontend && npm run build"
+  },
+  "dependencies": {
+    "better-sqlite3": "latest",
+    "cors": "latest",
+    "dotenv": "latest",
+    "express": "latest",
+    "express-basic-auth": "latest",
+    "adm-zip": "latest",
+    "fast-xml-parser": "latest",
+    "multer": "latest",
+    "swagger-jsdoc": "latest",
+    "swagger-ui-express": "latest"
+  }
+}
