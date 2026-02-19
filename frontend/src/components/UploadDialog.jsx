@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Upload, X, FileUp, FileX } from 'lucide-react'
 import { uploadRun } from '../api/projects'
 
@@ -11,6 +11,11 @@ export default function UploadDialog({ projectId, onClose, onSuccess }) {
   const [success, setSuccess] = useState(false)
   const [dragging, setDragging] = useState(false)
   const fileRef = useRef()
+
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = '' }
+  }, [])
 
   function addFiles(newFiles) {
     const allowed = Array.from(newFiles).filter(

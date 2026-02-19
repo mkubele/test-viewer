@@ -182,7 +182,7 @@ export default function ProjectDetail() {
                         </td>
                         <td className="px-5 py-3 text-right text-gray-900 dark:text-white">{run.total}</td>
                         <td className="px-5 py-3 text-right text-green-600 dark:text-green-400">{run.passed}</td>
-                        <td className="px-5 py-3 text-right text-red-600 dark:text-red-400">{run.failed}</td>
+                        <td className="px-5 py-3 text-right text-red-600 dark:text-red-400">{run.failed + run.errors}</td>
                         <td className="px-5 py-3 text-right text-yellow-600 dark:text-yellow-400">{run.skipped}</td>
                         <td className="px-5 py-3 text-right text-gray-500 dark:text-gray-400">
                           {formatDuration(run.duration)}
@@ -270,12 +270,25 @@ export default function ProjectDetail() {
                       const passRate = test.run_count > 0 ? ((test.passed_count / test.run_count) * 100).toFixed(1) : '0.0'
                       return (
                         <tr
-                          key={test.full_name}
+                          key={test.group_key}
                           onClick={() => setSelectedTest(test)}
                           className="border-t border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/40 cursor-pointer transition-colors"
                         >
-                          <td className="px-5 py-3 text-gray-900 dark:text-white font-medium truncate max-w-md">
-                            {test.test_name || test.full_name}
+                          <td className="px-5 py-3 max-w-md">
+                            <div className="text-gray-900 dark:text-white font-medium truncate">
+                              {test.test_name || test.full_name}
+                            </div>
+                            {(() => {
+                              try {
+                                const params = JSON.parse(test.latest_parameters || '[]')
+                                if (!params.length) return null
+                                return (
+                                  <div className="text-xs text-gray-400 dark:text-gray-500 truncate mt-0.5">
+                                    {params.map((p) => p.value).join(', ')}
+                                  </div>
+                                )
+                              } catch { return null }
+                            })()}
                           </td>
                           <td className="px-5 py-3">
                             <TestResultBadge status={test.latest_status} />
@@ -345,7 +358,7 @@ export default function ProjectDetail() {
       {selectedTest && (
         <TestTrendModal
           projectId={projectId}
-          fullName={selectedTest.full_name}
+          groupKey={selectedTest.group_key}
           testName={selectedTest.test_name || selectedTest.full_name}
           onClose={() => setSelectedTest(null)}
         />

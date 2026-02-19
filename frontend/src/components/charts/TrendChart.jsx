@@ -25,6 +25,7 @@ export default function TrendChart({ data }) {
 
   const formatted = data.map((d) => ({
     ...d,
+    failed: (d.failed || 0) + (d.errors || 0),
     date: formatDateShort(d.uploaded_at),
   }))
 

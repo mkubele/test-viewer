@@ -197,6 +197,7 @@ router.get('/:projectId/tests', (req, res) => {
 
   let query = `
     SELECT
+      COALESCE(tc.history_id, COALESCE(tc.full_name, tc.name)) as group_key,
       COALESCE(tc.full_name, tc.name) as full_name,
       tc.name as test_name,
       COUNT(*) as run_count,
@@ -204,24 +205,29 @@ router.get('/:projectId/tests', (req, res) => {
       SUM(CASE WHEN tc.status = 'failed' OR tc.status = 'error' THEN 1 ELSE 0 END) as failed_count,
       ROUND(AVG(tc.time), 3) as avg_duration,
       MAX(tr.uploaded_at) as last_seen,
+      (SELECT tc2.parameters FROM test_cases tc2
+       JOIN test_suites ts2 ON tc2.suite_id = ts2.id
+       JOIN test_runs tr2 ON ts2.run_id = tr2.id
+       WHERE COALESCE(tc2.history_id, COALESCE(tc2.full_name, tc2.name)) = COALESCE(tc.history_id, COALESCE(tc.full_name, tc.name)) AND tr2.project_id = ?
+       ORDER BY tr2.uploaded_at DESC LIMIT 1) as latest_parameters,
       (SELECT tc2.status FROM test_cases tc2
        JOIN test_suites ts2 ON tc2.suite_id = ts2.id
        JOIN test_runs tr2 ON ts2.run_id = tr2.id
-       WHERE COALESCE(tc2.full_name, tc2.name) = COALESCE(tc.full_name, tc.name) AND tr2.project_id = ?
+       WHERE COALESCE(tc2.history_id, COALESCE(tc2.full_name, tc2.name)) = COALESCE(tc.history_id, COALESCE(tc.full_name, tc.name)) AND tr2.project_id = ?
        ORDER BY tr2.uploaded_at DESC LIMIT 1) as latest_status
     FROM test_cases tc
     JOIN test_suites ts ON tc.suite_id = ts.id
     JOIN test_runs tr ON ts.run_id = tr.id
     WHERE tr.project_id = ?
   `;
-  const params = [req.params.projectId, req.params.projectId];
+  const params = [req.params.projectId, req.params.projectId, req.params.projectId];
 
   if (search) {
     query += ` AND (COALESCE(tc.full_name, tc.name) LIKE ? OR tc.name LIKE ?)`;
     params.push(search, search);
   }
 
-  query += ` GROUP BY COALESCE(tc.full_name, tc.name) ORDER BY failed_count DESC, test_name ASC`;
+  query += ` GROUP BY COALESCE(tc.history_id, COALESCE(tc.full_name, tc.name)) ORDER BY failed_count DESC, test_name ASC`;
 
   const page = Math.max(1, parseInt(req.query.page) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 20));
@@ -268,7 +274,7 @@ router.get('/:projectId/tests/trend', (req, res) => {
     FROM test_cases tc
     JOIN test_suites ts ON tc.suite_id = ts.id
     JOIN test_runs tr ON ts.run_id = tr.id
-    WHERE tr.project_id = ? AND COALESCE(tc.full_name, tc.name) = ?
+    WHERE tr.project_id = ? AND COALESCE(tc.history_id, COALESCE(tc.full_name, tc.name)) = ?
     ORDER BY tr.uploaded_at ASC
     LIMIT 30
   `).all(req.params.projectId, fullName);
@@ -459,11 +465,42 @@ router.get('/:projectId/runs/:runId', (req, res) => {
   }
 
   const suites = db.prepare('SELECT * FROM test_suites WHERE run_id = ?').all(run.id);
-  for (const suite of suites) {
-    suite.testCases = db.prepare('SELECT * FROM test_cases WHERE suite_id = ?').all(suite.id);
+  const suiteMap = new Map(suites.map((s) => [s.id, { ...s, testCases: [] }]));
+
+  const testCases = db.prepare(`
+    SELECT tc.id, tc.suite_id, tc.name, tc.classname, tc.time, tc.status,
+           tc.message, tc.stack_trace, tc.full_name, tc.history_id, tc.parameters,
+           CASE WHEN tc.steps IS NOT NULL AND tc.steps != '[]' THEN 1 ELSE 0 END as has_steps
+    FROM test_cases tc
+    WHERE tc.suite_id IN (SELECT id FROM test_suites WHERE run_id = ?)
+    ORDER BY CASE tc.status
+               WHEN 'failed' THEN 0
+               WHEN 'error'  THEN 1
+               WHEN 'skipped' THEN 2
+               WHEN 'passed' THEN 3
+               ELSE 4
+             END ASC, tc.name ASC
+  `).all(run.id);
+
+  for (const tc of testCases) {
+    suiteMap.get(tc.suite_id)?.testCases.push(tc);
   }
 
-  res.json({ ...run, suites });
+  res.json({ ...run, suites: Array.from(suiteMap.values()) });
+});
+
+router.get('/:projectId/runs/:runId/cases/:caseId/steps', (req, res) => {
+  const row = db.prepare(`
+    SELECT tc.steps FROM test_cases tc
+    JOIN test_suites ts ON tc.suite_id = ts.id
+    WHERE tc.id = ? AND ts.run_id = ?
+  `).get(req.params.caseId, req.params.runId);
+  if (!row) return res.status(404).json({ error: 'Test case not found' });
+  try {
+    res.json(JSON.parse(row.steps || '[]'));
+  } catch {
+    res.json([]);
+  }
 });
 
 /**

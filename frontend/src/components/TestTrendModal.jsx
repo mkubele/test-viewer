@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
@@ -10,7 +11,7 @@ import { formatDate, formatDateShort } from '../utils/dates'
 import TestStatusChart from './charts/TestStatusChart'
 import TestResultBadge from './TestResultBadge'
 
-export default function TestTrendModal({ projectId, fullName, testName, onClose }) {
+export default function TestTrendModal({ projectId, groupKey, testName, onClose }) {
   const navigate = useNavigate()
   const { theme } = useTheme()
   const isDark = theme === 'dark'
@@ -21,9 +22,14 @@ export default function TestTrendModal({ projectId, fullName, testName, onClose 
   const tooltipBorder = isDark ? '#374151' : '#e5e7eb'
   const tooltipText = isDark ? '#fff' : '#111827'
 
+  useEffect(() => {
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = '' }
+  }, [])
+
   const { data, isLoading } = useQuery({
-    queryKey: ['testTrend', projectId, fullName],
-    queryFn: () => getTestTrend(projectId, fullName),
+    queryKey: ['testTrend', projectId, groupKey],
+    queryFn: () => getTestTrend(projectId, groupKey),
   })
 
   const runs = data || []

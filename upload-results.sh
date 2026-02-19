@@ -28,10 +28,11 @@ BRANCH="${3:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo 'unknown')}"
 PROJECT_NAME="${4:-default}"
 
 # Resolve or create project by name
-PROJECT_ID=$(curl -sf -u "${RV_USER}:${RV_PASS}" "${HOST}/api/projects" | \
+PROJECT_ID=$(curl -sf -u "${RV_USER}:${RV_PASS}" "${HOST}/api/projects?limit=100" | \
   python3 -c "
 import json, sys
-projects = json.load(sys.stdin)
+data = json.load(sys.stdin)
+projects = data['projects']
 match = next((p for p in projects if p['name'] == '${PROJECT_NAME}'), None)
 print(match['id'] if match else '')
 " 2>/dev/null)

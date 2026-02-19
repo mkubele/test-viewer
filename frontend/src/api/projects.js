@@ -65,3 +65,8 @@ export async function getTestTrend(projectId, fullName) {
   const { data } = await client.get(`/projects/${projectId}/tests/trend`, { params: { name: fullName } })
   return data
 }
+
+export async function getTestCaseSteps(projectId, runId, caseId) {
+  const { data } = await client.get(`/projects/${projectId}/runs/${runId}/cases/${caseId}/steps`)
+  return data
+}

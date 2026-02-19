@@ -47,7 +47,7 @@ export default function ProjectCard({ project }) {
           <div className="flex gap-4 text-xs text-gray-500 dark:text-gray-400">
             <span>Total: <span className="text-gray-900 dark:text-white">{project.latest_total}</span></span>
             <span>Passed: <span className="text-green-500 dark:text-green-400">{project.latest_passed}</span></span>
-            <span>Failed: <span className="text-red-500 dark:text-red-400">{project.latest_failed}</span></span>
+            <span>Failed: <span className="text-red-500 dark:text-red-400">{project.latest_failed + (project.latest_errors || 0)}</span></span>
             <span>Skipped: <span className="text-yellow-500 dark:text-yellow-400">{project.latest_skipped}</span></span>
           </div>
           <p className="text-xs text-gray-400 dark:text-gray-500">

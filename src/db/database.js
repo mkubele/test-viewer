@@ -72,9 +72,13 @@ function initialize() {
     'ALTER TABLE test_cases ADD COLUMN history_id TEXT',
     'ALTER TABLE test_cases ADD COLUMN steps TEXT',
     'ALTER TABLE test_cases ADD COLUMN parameters TEXT',
+    'CREATE INDEX IF NOT EXISTS idx_test_runs_project_id ON test_runs(project_id, uploaded_at)',
+    'CREATE INDEX IF NOT EXISTS idx_test_suites_run_id ON test_suites(run_id)',
+    'CREATE INDEX IF NOT EXISTS idx_test_cases_suite_id ON test_cases(suite_id)',
+    'CREATE INDEX IF NOT EXISTS idx_test_cases_full_name ON test_cases(full_name)',
   ];
   for (const sql of migrations) {
-    try { db.exec(sql); } catch(e) { /* column already exists */ }
+    try { db.exec(sql); } catch(e) { /* already exists */ }
   }
 }
 

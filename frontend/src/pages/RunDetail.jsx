@@ -2,20 +2,30 @@ import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, ChevronDown, Clock, CheckCircle, XCircle, MinusCircle, AlertTriangle } from 'lucide-react'
-import { getRun, getProjects } from '../api/projects'
+import { getRun, getProjects, getTestCaseSteps } from '../api/projects'
 import TestResultBadge from '../components/TestResultBadge'
 import StepTree from '../components/StepTree'
+
+function LazySteps({ projectId, runId, caseId, hasSteps }) {
+  const { data: steps = [] } = useQuery({
+    queryKey: ['steps', caseId],
+    queryFn: () => getTestCaseSteps(projectId, runId, caseId),
+    enabled: !!hasSteps,
+    staleTime: Infinity,
+  })
+  return <StepTree steps={steps} />
+}
 
 export default function RunDetail() {
   const { projectId, runId } = useParams()
   const [expandedSuites, setExpandedSuites] = useState({})
   const [expandedCases, setExpandedCases] = useState({})
 
-  const { data: projects } = useQuery({
+  const { data: projectsData } = useQuery({
     queryKey: ['projects'],
     queryFn: getProjects,
   })
-  const project = projects?.find((p) => String(p.id) === String(projectId))
+  const project = projectsData?.projects?.find((p) => String(p.id) === String(projectId))
 
   const { data: run, isLoading } = useQuery({
     queryKey: ['run', projectId, runId],
@@ -88,7 +98,7 @@ export default function RunDetail() {
             <XCircle size={14} className="text-red-500 dark:text-red-400" />
             <p className="text-gray-500 dark:text-gray-400 text-xs">Failed</p>
           </div>
-          <p className="text-2xl font-bold text-red-600 dark:text-red-400">{run.failed}</p>
+          <p className="text-2xl font-bold text-red-600 dark:text-red-400">{run.failed + run.errors}</p>
         </div>
         <div className="bg-white dark:bg-gray-900 border border-yellow-300 dark:border-yellow-500/30 rounded-xl p-4 text-center">
           <div className="flex items-center justify-center gap-1.5 mb-1">
@@ -188,7 +198,7 @@ export default function RunDetail() {
                           </pre>
                         </div>
                       )}
-                      <StepTree steps={(() => { try { return JSON.parse(tc.steps || '[]') } catch { return [] } })()} />
+                      <LazySteps projectId={projectId} runId={runId} caseId={tc.id} hasSteps={tc.has_steps} />
                     </div>
                   )}
                 </div>
@@ -227,7 +237,7 @@ export default function RunDetail() {
                     {cases.map((tc, idx) => {
                       const caseKey = `suite-${suite.id}-${idx}`
                       const caseExpanded = expandedCases[caseKey]
-                      const hasDetails = tc.message || tc.stack_trace || tc.steps || tc.parameters
+                      const hasDetails = tc.message || tc.stack_trace || tc.has_steps || tc.parameters
                       return (
                         <div key={caseKey} className="border-b border-gray-100 dark:border-gray-800 last:border-b-0">
                           <div
@@ -288,7 +298,7 @@ export default function RunDetail() {
                                   </pre>
                                 </div>
                               )}
-                              <StepTree steps={(() => { try { return JSON.parse(tc.steps || '[]') } catch { return [] } })()} />
+                              <LazySteps projectId={projectId} runId={runId} caseId={tc.id} hasSteps={tc.has_steps} />
                             </div>
                           )}
                         </div>

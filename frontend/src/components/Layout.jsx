@@ -9,10 +9,11 @@ export default function Layout({ children }) {
   const location = useLocation()
   const { theme, toggleTheme } = useTheme()
 
-  const { data: projects } = useQuery({
+  const { data: projectsData } = useQuery({
     queryKey: ['projects'],
     queryFn: getProjects,
   })
+  const projects = projectsData?.projects || []
 
   function handleLogout() {
     localStorage.removeItem('rv_user')
